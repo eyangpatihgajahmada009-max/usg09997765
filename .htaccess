@@ -1,0 +1,61 @@
+# =============================================================================
+#  SIM Unusa Souvenir Gallery - pengaturan Apache (berlaku di XAMPP maupun hosting cPanel)
+#  Setiap blok dibungkus <IfModule> sehingga tidak memicu Error 500 bila suatu modul tidak aktif.
+# =============================================================================
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+AddDefaultCharset UTF-8
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1) HTTPS dipaksa hanya di hosting; localhost/XAMPP tetap boleh http. (Pengecualian: validasi sertifikat .well-known)
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # 2) Kode sumber, database, dan berkas konfigurasi tidak pernah boleh dibuka lewat browser
+  RewriteRule ^(includes|storage|database|tools|docs)(/|$) - [F,L]
+  RewriteRule ^config(\.local)?(\.sample)?\.php$ - [F,L]
+
+  # 3) robots.txt & sitemap.xml dibuat otomatis agar sesuai domain
+  RewriteRule ^robots\.txt$ robots.php [L]
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
+
+  # 4) Alamat yang tidak ada -> halaman 404 bermerek (status HTTP tetap 404)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ 404.php [L]
+</IfModule>
+
+# Berkas tersembunyi, cadangan, log, dan dump database tidak boleh diunduh
+<FilesMatch "(^\.|\.(sql|log|bak|old|orig|swp|ini|md|sample)$)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Kompresi teks (hemat kuota pengunjung)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json application/xml image/svg+xml
+</IfModule>
+
+# Aset statis: berversi lewat ?v=waktu-ubah (CSS/JS) atau nama acak (foto unggahan), jadi aman di-cache lama
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|woff2?|svg|png|jpe?g|webp|gif|ico)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# MIME yang benar untuk font & SVG di server lama
+<IfModule mod_mime.c>
+  AddType font/woff woff
+  AddType image/svg+xml svg svgz
+</IfModule>
